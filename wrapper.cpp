@@ -107,74 +107,28 @@ PYBIND11_MODULE(k2raster_engine, m) {
             }
             return resultado;
         }, py::arg("x_ini"), py::arg("x_fin"), py::arg("y_ini"), py::arg("y_fin"), py::arg("step_x") = 1, py::arg("step_y") = 1, py::arg("avoid_leaves") = false, py::arg("target_level") = 0)
-        // Muestreo adaptativo para Viewport / Pantalla de visualización
+        // Muestreo adaptativo para Viewport / Pantalla de visualización (FUSIÓN RECURSIVA LOD)
         .def("get_viewport", [](const k2raster::k2_raster<int>& self,
                                 size_t x_ini, size_t x_fin,
                                 size_t y_ini, size_t y_fin,
                                 size_t target_width, size_t target_height,
                                 bool avoid_leaves, ushort target_level) {
             py::dict res;
-            std::vector<int> resultado;
-            if (self.m_real_size_x == 0 || self.m_real_size_y == 0 || target_width == 0 || target_height == 0) {
-                res["data"] = resultado;
-                res["rows"] = 0;
-                res["cols"] = 0;
-                res["step_x"] = 1;
-                res["step_y"] = 1;
-                res["target_level"] = 0;
-                res["is_leaf"] = false;
-                return res;
-            }
-
-            if (x_ini >= self.m_real_size_x) x_ini = self.m_real_size_x - 1;
-            if (y_ini >= self.m_real_size_y) y_ini = self.m_real_size_y - 1;
-            x_fin = std::min(x_fin, (size_t)(self.m_real_size_x - 1));
-            y_fin = std::min(y_fin, (size_t)(self.m_real_size_y - 1));
-
-            size_t win_h = (x_fin >= x_ini) ? (x_fin - x_ini + 1) : 1;
-            size_t win_w = (y_fin >= y_ini) ? (y_fin - y_ini + 1) : 1;
-
-            size_t step_x = std::max((size_t)1, win_h / target_height);
-            size_t step_y = std::max((size_t)1, win_w / target_width);
-
-            size_t max_step = std::max(step_x, step_y);
-            ushort eff_level = target_level;
-            if (eff_level == 0) {
-                eff_level = self.get_level_for_step(max_step);
-            }
-
-            bool use_leaves = (!avoid_leaves) || (eff_level >= self.height) || (max_step <= 1);
-            size_t block_s = use_leaves ? 1 : self.get_block_size(eff_level);
-
             size_t out_rows = 0;
             size_t out_cols = 0;
+            size_t step_x = 1;
+            size_t step_y = 1;
+            ushort eff_level = 0;
+            bool is_leaf_used = false;
 
-            size_t last_bx = (size_t)-1;
-            size_t last_by = (size_t)-1;
-            int last_val = 0;
-
-            for (size_t x = x_ini; x <= x_fin; x += step_x) {
-                out_rows++;
-                size_t current_cols = 0;
-                for (size_t y = y_ini; y <= y_fin; y += step_y) {
-                    current_cols++;
-                    if (!use_leaves) {
-                        size_t bx = x / block_s;
-                        size_t by = y / block_s;
-                        if (bx == last_bx && by == last_by) {
-                            resultado.push_back(last_val);
-                        } else {
-                            last_val = self.get_cell_promedio(x, y, eff_level);
-                            last_bx = bx;
-                            last_by = by;
-                            resultado.push_back(last_val);
-                        }
-                    } else {
-                        resultado.push_back(self.get_cell(x, y));
-                    }
-                }
-                if (out_cols == 0) out_cols = current_cols;
-            }
+            std::vector<int> resultado = self.get_viewport_fast(
+                x_ini, x_fin, y_ini, y_fin,
+                target_width, target_height,
+                avoid_leaves, target_level,
+                out_rows, out_cols,
+                step_x, step_y,
+                eff_level, is_leaf_used
+            );
 
             res["data"] = resultado;
             res["rows"] = out_rows;
@@ -182,7 +136,7 @@ PYBIND11_MODULE(k2raster_engine, m) {
             res["step_x"] = step_x;
             res["step_y"] = step_y;
             res["target_level"] = eff_level;
-            res["is_leaf"] = use_leaves;
+            res["is_leaf"] = is_leaf_used;
             return res;
         }, py::arg("x_ini"), py::arg("x_fin"), py::arg("y_ini"), py::arg("y_fin"), py::arg("target_width") = 100, py::arg("target_height") = 100, py::arg("avoid_leaves") = true, py::arg("target_level") = 0)
         .def("get_level_for_step", &k2raster::k2_raster<int>::get_level_for_step, py::arg("step"))

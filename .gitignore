@@ -1,22 +1,51 @@
-# Ignorar carpetas de compilación
+
+# ARCHIVOS DE COMPILACIÓN Y BINARIOS INTERMEDIOS
 build/
 bin/
 lib/
-
-# Ignorar archivos temporales de Python y librerías compiladas
-__pycache__/
-*.pyc
 *.so
 
-# Ignorar datos binarios y reportes residuales pesados
+# CACHÉ Y ARCHIVOS TEMPORALES DE PYTHON
+__pycache__/
+*.pyc
+*.pyo
+
+# DATASETS GEOGRÁFICOS Y ARCHIVOS DE MAPAS PESADOS
 *.bin
 *.tif
+*.tiff
 *.k2r
+*.aux.xml
 *.html
 
-# Permitir mapa de ejemplo y GeoTIFF para ejecución inmediata
+
 !RGB.byte.tif
 !mapa_comprimido.k2r
 
+# RESULTADOS DE EXPERIMENTOS, BENCHMARKS Y REPORTES (NO SUBIR A REPO)
 
+# Archivos de datos y tablas de resultados
+*.csv
 
+# Carpetas de gráficos generados e imágenes
+graficos/
+graficos_gebco/
+*.png
+*.jpg
+*.jpeg
+
+# Reportes generados de pruebas y benchmarks
+*_report.md
+benchmark_*.md
+test_*.md
+
+# SCRIPTS DE BENCHMARK, DESCARGAS Y PIPELINES EXPERIMENTALES
+
+benchmark_*.py
+run_benchmark_*.py
+generar_graficos.py
+generate_reports.py
+pipeline_*.py
+descarga_*.py
+descargar_*.sh
+arreglar_*.py

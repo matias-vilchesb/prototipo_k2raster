@@ -2603,9 +2603,154 @@ namespace k2raster {
                 }
             }
 
+        //*******************************************************//
+        //***** GET VIEWPORT FAST (FUSIÓN RECURSIVA LOD) *******//
+        //*******************************************************//
+        public:
+        std::vector<value_type> get_viewport_fast(size_type xini, size_type xend, size_type yini, size_type yend,
+                                                  size_type target_width, size_type target_height,
+                                                  bool avoid_leaves, ushort target_level,
+                                                  size_type &out_rows, size_type &out_cols,
+                                                  size_type &step_x, size_type &step_y,
+                                                  ushort &eff_level, bool &is_leaf_used) const {
+            std::vector<value_type> result;
+            if (this->k_real_size_x == 0 || this->k_real_size_y == 0 || target_width == 0 || target_height == 0) {
+                out_rows = out_cols = step_x = step_y = eff_level = 0;
+                is_leaf_used = false;
+                return result;
+            }
+
+            if (xini >= this->k_real_size_x) xini = this->k_real_size_x - 1;
+            if (yini >= this->k_real_size_y) yini = this->k_real_size_y - 1;
+            xend = std::min(xend, (size_type)(this->k_real_size_x - 1));
+            yend = std::min(yend, (size_type)(this->k_real_size_y - 1));
+            if (xend < xini) xend = xini;
+            if (yend < yini) yend = yini;
+
+            size_type win_h = xend - xini + 1;
+            size_type win_w = yend - yini + 1;
+
+            step_x = std::max((size_type)1, win_h / target_height);
+            step_y = std::max((size_type)1, win_w / target_width);
+
+            out_rows = (win_h - 1) / step_x + 1;
+            out_cols = (win_w - 1) / step_y + 1;
+
+            result.assign(out_rows * out_cols, 0);
+
+            if (this->k_t.empty()) {
+                std::fill(result.begin(), result.end(), this->k_max_value);
+                eff_level = 0;
+                is_leaf_used = true;
+                return result;
+            }
+
+            size_type max_step = std::max(step_x, step_y);
+            eff_level = target_level;
+            if (eff_level == 0) {
+                eff_level = this->get_level_for_step(max_step);
+            }
+
+            bool use_leaves = (!avoid_leaves) || (eff_level >= this->k_height) || (max_step <= 1);
+            is_leaf_used = use_leaves;
+
+            ushort lod_cutoff = use_leaves ? 0 : eff_level;
+
+            ushort k = this->get_k(0);
+            get_viewport_recursive_helper(
+                xini, xend, yini, yend,
+                0, 0,
+                this->k_min_value, this->k_max_value,
+                0, this->k_size / k, 1,
+                result,
+                out_rows, out_cols,
+                step_x, step_y,
+                lod_cutoff
+            );
+
+            return result;
+        }
+
+    protected:
+        void get_viewport_recursive_helper(size_type xini, size_type xend, size_type yini, size_type yend,
+                                           size_type base_x, size_type base_y,
+                                           value_type f_min_value, value_type f_max_value,
+                                           size_type children_pos, size_type children_size, ushort level,
+                                           std::vector<value_type> &result,
+                                           size_type out_rows, size_type out_cols,
+                                           size_type step_x, size_type step_y,
+                                           ushort lod_cutoff) const {
+            ushort k = this->get_k(level - 1);
+            bool is_leaf = (level == this->k_height);
+
+            size_type limit_i_x = (xini - base_x) / children_size;
+            size_type limit_e_x = (xend - base_x) / children_size;
+            size_type limit_i_y = (yini - base_y) / children_size;
+            size_type limit_e_y = (yend - base_y) / children_size;
+
+            for (auto x = limit_i_x; x <= limit_e_x; x++) {
+                size_type c_base_x = base_x + x * children_size;
+                for (auto y = limit_i_y; y <= limit_e_y; y++) {
+                    size_type pos = children_pos + x * k + y;
+                    size_type c_base_y = base_y + y * children_size;
+
+                    auto c_xini = std::max(c_base_x, xini);
+                    auto c_xend = std::min(c_base_x + children_size - 1, xend);
+                    auto c_yini = std::max(c_base_y, yini);
+                    auto c_yend = std::min(c_base_y + children_size - 1, yend);
+
+                    if (c_xini > c_xend || c_yini > c_yend) continue;
+
+                    size_type r_start = (c_xini > xini) ? ((c_xini - xini + step_x - 1) / step_x) : 0;
+                    size_type r_end = (c_xend >= xini) ? ((c_xend - xini) / step_x) : 0;
+                    size_type c_start = (c_yini > yini) ? ((c_yini - yini + step_y - 1) / step_y) : 0;
+                    size_type c_end = (c_yend >= yini) ? ((c_yend - yini) / step_y) : 0;
+
+                    if (r_start > r_end || r_start >= out_rows || c_start > c_end || c_start >= out_cols) {
+                        continue;
+                    }
+
+                    value_type max_value = f_max_value - this->get_max_value(level, pos);
+                    value_type min_value = max_value;
+                    if (!is_leaf && this->k_t[pos]) {
+                        size_type ones = this->k_t_rank1(pos) + 1;
+                        min_value = f_min_value + this->get_min_value(level, ones - 1);
+                    }
+
+                    bool reached_target = (lod_cutoff > 0 && level >= lod_cutoff);
+                    bool single_pixel = (r_start == r_end && c_start == c_end && children_size <= std::max(step_x, step_y));
+                    bool is_uniform = is_leaf || !this->k_t[pos] || reached_target || single_pixel;
+
+                    if (is_uniform) {
+                        value_type val = (reached_target && !is_leaf && this->k_t[pos]) ? ((min_value + max_value) / 2) : max_value;
+                        for (size_type r = r_start; r <= r_end && r < out_rows; ++r) {
+                            size_type row_offset = r * out_cols;
+                            for (size_type c = c_start; c <= c_end && c < out_cols; ++c) {
+                                result[row_offset + c] = val;
+                            }
+                        }
+                    } else {
+                        size_type new_children_pos = this->get_children_position(pos, level);
+                        get_viewport_recursive_helper(
+                            xini, xend, yini, yend,
+                            c_base_x, c_base_y,
+                            min_value, max_value,
+                            new_children_pos,
+                            children_size / this->get_k(level),
+                            level + 1,
+                            result,
+                            out_rows, out_cols,
+                            step_x, step_y,
+                            lod_cutoff
+                        );
+                    }
+                }
+            }
+        }
 
     };
 
 } // END NAMESPACE k2raster
 
 #endif // INCLUDED_K2_RASTER_
+
