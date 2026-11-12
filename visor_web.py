@@ -579,20 +579,25 @@ class RasterViewerHandler(http.server.BaseHTTPRequestHandler):
                 dt_ms = 0.0
             else:
                 t0 = time.perf_counter()
-                vp = raster.get_viewport(
+                win_h = max(1, x_fin - x_ini + 1)
+                win_w = max(1, y_fin - y_ini + 1)
+                step_x = max(1, win_h // target_h)
+                step_y = max(1, win_w // target_w)
+
+                data = raster.get_values_sampled(
                     x_ini, x_fin, y_ini, y_fin,
-                    target_width=target_w, target_height=target_h,
+                    step_x=step_x, step_y=step_y,
                     avoid_leaves=avoid_leaves, target_level=target_level
                 )
                 dt_ms = (time.perf_counter() - t0) * 1000
 
-                out_rows = vp["rows"]
-                out_cols = vp["cols"]
-                eff_level = vp.get("target_level", 0)
-                is_leaf = vp.get("is_leaf", False)
+                out_rows = (x_fin - x_ini) // step_x + 1
+                out_cols = (y_fin - y_ini) // step_y + 1
+                eff_level = raster.get_level_for_step(max(step_x, step_y))
+                is_leaf = (not avoid_leaves) or (eff_level >= raster.get_height()) or (max(step_x, step_y) <= 1)
 
                 if out_rows > 0 and out_cols > 0:
-                    arr = np.array(vp["data"], dtype=np.int32)
+                    arr = np.array(data, dtype=np.int32)
                     if max_val > 255 or min_val < 0:
                         vis = np.zeros(arr.shape, dtype=np.uint8)
                         mask_ocean = (arr <= 0)

@@ -1,16 +1,21 @@
-
+# ==============================================================================
 # ARCHIVOS DE COMPILACIÓN Y BINARIOS INTERMEDIOS
+# ==============================================================================
 build/
 bin/
 lib/
 *.so
 
+# ==============================================================================
 # CACHÉ Y ARCHIVOS TEMPORALES DE PYTHON
+# ==============================================================================
 __pycache__/
 *.pyc
 *.pyo
 
+# ==============================================================================
 # DATASETS GEOGRÁFICOS Y ARCHIVOS DE MAPAS PESADOS
+# ==============================================================================
 *.bin
 *.tif
 *.tiff
@@ -18,12 +23,13 @@ __pycache__/
 *.aux.xml
 *.html
 
-
+# Permitir mapa de ejemplo pequeño para ejecución y pruebas básicas
 !RGB.byte.tif
 !mapa_comprimido.k2r
 
+# ==============================================================================
 # RESULTADOS DE EXPERIMENTOS, BENCHMARKS Y REPORTES (NO SUBIR A REPO)
-
+# ==============================================================================
 # Archivos de datos y tablas de resultados
 *.csv
 
@@ -39,13 +45,21 @@ graficos_gebco/
 benchmark_*.md
 test_*.md
 
+# ==============================================================================
 # SCRIPTS DE BENCHMARK, DESCARGAS Y PIPELINES EXPERIMENTALES
-
+# ==============================================================================
 benchmark_*.py
 run_benchmark_*.py
 generar_graficos.py
+generar_mapa_gaussiano.py
 generate_reports.py
 pipeline_*.py
 descarga_*.py
 descargar_*.sh
 arreglar_*.py
+run_*.sh
+run_*.py
+export_*.py
+benchmark_*.sh
+benchmark_*.tex
+generate_*.py
