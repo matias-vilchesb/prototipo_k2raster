@@ -7,7 +7,6 @@ import time
 import os
 import numpy as np
 import k2raster_engine
-from collections import OrderedDict
 
 import sys
 
@@ -55,9 +54,6 @@ raster_info = {
     "load_time_ms": dt_load
 }
 print(f" Mapa cargado en {dt_load:.2f} ms: {rows}x{cols} ({total_cells:,} celdas) [Árbol K2-Raster: {height} niveles]")
-
-viewport_cache = OrderedDict()
-MAX_CACHE_SIZE = 120
 
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="es">
@@ -211,8 +207,8 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
 
     <div class="zoom-controls">
-        <button class="zoom-btn" onclick="applyZoom(1.4)" title="Acercar (+)">+</button>
-        <button class="zoom-btn" onclick="applyZoom(0.714)" title="Alejar (−)">−</button>
+        <button class="zoom-btn" onclick="applyZoom(1)" title="Acercar (+)">+</button>
+        <button class="zoom-btn" onclick="applyZoom(-1)" title="Alejar (−)">−</button>
         <button class="zoom-btn" onclick="resetView()" title="Restablecer Vista (1x)" style="font-size: 15px;">⟲</button>
     </div>
 
@@ -224,10 +220,12 @@ HTML_PAGE = """<!DOCTYPE html>
         const offCanvas = document.createElement('canvas');
         const offCtx = offCanvas.getContext('2d', { alpha: false });
 
+        const ZOOM_LEVELS = [1, 2, 4, 8, 16, 32, 64, 128, 256, 1000];
         let rasterInfo = { rows: 0, cols: 0, min_val: 0, max_val: 255 };
         let centerX = 0;
         let centerY = 0;
-        let zoomLevel = 1.0;
+        let zoomIndex = 0;
+        let zoomLevel = ZOOM_LEVELS[0];
         let isDragging = false;
         let dragStart = { x: 0, y: 0 };
         let isFetching = false;
@@ -280,7 +278,8 @@ HTML_PAGE = """<!DOCTYPE html>
             
             centerX = rasterInfo.rows / 2;
             centerY = rasterInfo.cols / 2;
-            zoomLevel = 1.0;
+            zoomIndex = 0;
+            zoomLevel = ZOOM_LEVELS[zoomIndex];
 
             document.getElementById('hud-cells').textContent = `${(rasterInfo.rows * rasterInfo.cols).toLocaleString()} celdas`;
 
@@ -302,15 +301,24 @@ HTML_PAGE = """<!DOCTYPE html>
             }
         }
 
-        function applyZoom(factor) {
-            zoomLevel = Math.max(1.0, Math.min(300.0, zoomLevel * factor));
-            renderViewport();
+        function getNextZoomIndex(step) {
+            return Math.max(0, Math.min(ZOOM_LEVELS.length - 1, zoomIndex + step));
+        }
+
+        function applyZoom(step) {
+            const nextIndex = getNextZoomIndex(step);
+            if (nextIndex !== zoomIndex) {
+                zoomIndex = nextIndex;
+                zoomLevel = ZOOM_LEVELS[zoomIndex];
+                renderViewport();
+            }
         }
 
         function resetView() {
             centerX = rasterInfo.rows / 2;
             centerY = rasterInfo.cols / 2;
-            zoomLevel = 1.0;
+            zoomIndex = 0;
+            zoomLevel = ZOOM_LEVELS[zoomIndex];
             renderViewport();
         }
 
@@ -469,10 +477,12 @@ HTML_PAGE = """<!DOCTYPE html>
                 const targetRow = (centerX - spanX / 2) + mouseNormX * spanX;
                 const targetCol = (centerY - spanY / 2) + mouseNormY * spanY;
 
-                const zoomFactor = e.deltaY < 0 ? 1.3 : 0.77;
-                const newZoom = Math.max(1.0, Math.min(300.0, zoomLevel * zoomFactor));
+                const zoomStep = e.deltaY < 0 ? 1 : -1;
+                const nextIndex = getNextZoomIndex(zoomStep);
+                const newZoom = ZOOM_LEVELS[nextIndex];
 
-                if (newZoom !== zoomLevel) {
+                if (nextIndex !== zoomIndex) {
+                    zoomIndex = nextIndex;
                     zoomLevel = newZoom;
                     const newSpanX = rasterInfo.rows / zoomLevel;
                     const newSpanY = rasterInfo.cols / zoomLevel;
@@ -571,58 +581,48 @@ class RasterViewerHandler(http.server.BaseHTTPRequestHandler):
             avoid_leaves = query.get("avoid_leaves", ["1"])[0] in ("1", "true", "True")
             target_level = int(query.get("target_level", [0])[0])
 
-            cache_key = (x_ini, x_fin, y_ini, y_fin, target_w, target_h, avoid_leaves, target_level)
+            t0 = time.perf_counter()
+            win_h = max(1, x_fin - x_ini + 1)
+            win_w = max(1, y_fin - y_ini + 1)
+            step_x = max(1, win_h // target_h)
+            step_y = max(1, win_w // target_w)
 
-            if cache_key in viewport_cache:
-                raw_bytes, out_rows, out_cols, eff_level, is_leaf = viewport_cache[cache_key]
-                viewport_cache.move_to_end(cache_key)
-                dt_ms = 0.0
-            else:
-                t0 = time.perf_counter()
-                win_h = max(1, x_fin - x_ini + 1)
-                win_w = max(1, y_fin - y_ini + 1)
-                step_x = max(1, win_h // target_h)
-                step_y = max(1, win_w // target_w)
+            data = raster.get_values_sampled(
+                x_ini, x_fin, y_ini, y_fin,
+                step_x=step_x, step_y=step_y,
+                avoid_leaves=avoid_leaves, target_level=target_level
+            )
+            dt_ms = (time.perf_counter() - t0) * 1000
 
-                data = raster.get_values_sampled(
-                    x_ini, x_fin, y_ini, y_fin,
-                    step_x=step_x, step_y=step_y,
-                    avoid_leaves=avoid_leaves, target_level=target_level
-                )
-                dt_ms = (time.perf_counter() - t0) * 1000
+            out_rows = (x_fin - x_ini) // step_x + 1
+            out_cols = (y_fin - y_ini) // step_y + 1
+            eff_level = raster.get_level_for_step(max(step_x, step_y))
+            is_leaf = (not avoid_leaves) or (eff_level >= raster.get_height()) or (max(step_x, step_y) <= 1)
 
-                out_rows = (x_fin - x_ini) // step_x + 1
-                out_cols = (y_fin - y_ini) // step_y + 1
-                eff_level = raster.get_level_for_step(max(step_x, step_y))
-                is_leaf = (not avoid_leaves) or (eff_level >= raster.get_height()) or (max(step_x, step_y) <= 1)
-
-                if out_rows > 0 and out_cols > 0:
-                    arr = np.array(data, dtype=np.int32)
-                    if max_val > 255 or min_val < 0:
-                        vis = np.zeros(arr.shape, dtype=np.uint8)
-                        mask_ocean = (arr <= 0)
-                        mask_land = (arr > 0)
-                        if np.any(mask_ocean):
-                            if min_val < 0:
-                                ocean_norm = np.clip((arr[mask_ocean] - min_val) / (0.0 - min_val), 0.0, 1.0)
-                                vis[mask_ocean] = np.round(20 + ocean_norm * 86).astype(np.uint8)
-                            else:
-                                vis[mask_ocean] = 50
-                        if np.any(mask_land):
-                            top_val = max(1.0, float(max_val))
-                            vis[mask_land] = np.clip(107 + (arr[mask_land] / top_val) * 148, 107, 255).astype(np.uint8)
-                        raw_bytes = vis.tobytes()
-                    else:
-                        raw_bytes = np.clip(arr, 0, 255).astype(np.uint8).tobytes()
+            if out_rows > 0 and out_cols > 0:
+                arr = np.array(data, dtype=np.int32)
+                if max_val > 255 or min_val < 0:
+                    vis = np.zeros(arr.shape, dtype=np.uint8)
+                    mask_ocean = (arr <= 0)
+                    mask_land = (arr > 0)
+                    if np.any(mask_ocean):
+                        if min_val < 0:
+                            ocean_norm = np.clip((arr[mask_ocean] - min_val) / (0.0 - min_val), 0.0, 1.0)
+                            vis[mask_ocean] = np.round(20 + ocean_norm * 86).astype(np.uint8)
+                        else:
+                            vis[mask_ocean] = 50
+                    if np.any(mask_land):
+                        top_val = max(1.0, float(max_val))
+                        vis[mask_land] = np.clip(107 + (arr[mask_land] / top_val) * 148, 107, 255).astype(np.uint8)
+                    raw_bytes = vis.tobytes()
                 else:
-                    raw_bytes = b""
-
-                if len(viewport_cache) >= MAX_CACHE_SIZE:
-                    viewport_cache.popitem(last=False)
-                viewport_cache[cache_key] = (raw_bytes, out_rows, out_cols, eff_level, is_leaf)
+                    raw_bytes = np.clip(arr, 0, 255).astype(np.uint8).tobytes()
+            else:
+                raw_bytes = b""
 
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("X-Query-Time", f"{dt_ms:.2f}")
             self.send_header("X-Rows", str(out_rows))
             self.send_header("X-Cols", str(out_cols))
