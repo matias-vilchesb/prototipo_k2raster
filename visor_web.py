@@ -272,6 +272,14 @@ HTML_PAGE = """<!DOCTYPE html>
             }
         }
 
+        function roundEven(val) {
+            const f = Math.floor(val);
+            const diff = val - f;
+            if (diff < 0.5) return f;
+            if (diff > 0.5) return f + 1;
+            return (f % 2 === 0) ? f : f + 1;
+        }
+
         async function init() {
             const res = await fetch('/api/info');
             rasterInfo = await res.json();
@@ -281,7 +289,7 @@ HTML_PAGE = """<!DOCTYPE html>
             zoomIndex = 0;
             zoomLevel = ZOOM_LEVELS[zoomIndex];
 
-            document.getElementById('hud-cells').textContent = `${(rasterInfo.rows * rasterInfo.cols).toLocaleString()} celdas`;
+            document.getElementById('hud-cells').textContent = `${(rasterInfo.rows * rasterInfo.cols).toLocaleString('es-CL')} celdas`;
 
             resizeCanvas();
             renderViewport();
@@ -359,6 +367,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
             const spanX = rasterInfo.rows / zoomLevel;
             const spanY = rasterInfo.cols / zoomLevel;
+            const viewCells = roundEven(spanX) * roundEven(spanY);
 
             centerX = Math.max(spanX / 2, Math.min(rasterInfo.rows - spanX / 2, centerX));
             centerY = Math.max(spanY / 2, Math.min(rasterInfo.cols - spanY / 2, centerY));
@@ -398,6 +407,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 }
 
                 document.getElementById('hud-time').textContent = `${parseFloat(queryTime).toFixed(2)} ms`;
+                document.getElementById('hud-cells').textContent = `${viewCells.toLocaleString('es-CL')} celdas`;
             } catch (err) {
                 console.error(err);
             } finally {
@@ -584,8 +594,8 @@ class RasterViewerHandler(http.server.BaseHTTPRequestHandler):
             t0 = time.perf_counter()
             win_h = max(1, x_fin - x_ini + 1)
             win_w = max(1, y_fin - y_ini + 1)
-            step_x = max(1, win_h // target_h)
-            step_y = max(1, win_w // target_w)
+            step_x = max(1, (win_h + target_h - 1) // target_h)
+            step_y = max(1, (win_w + target_w - 1) // target_w)
 
             data = raster.get_values_sampled(
                 x_ini, x_fin, y_ini, y_fin,
