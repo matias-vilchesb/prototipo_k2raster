@@ -1,328 +1,179 @@
-k<sup>2</sup>-raster -  A compacta data strucutre for raster data
-=========================
-
-The k<sup>2</sup>-raster is structure for representing raster datasets that uses compressed space and offers indexing capabilities, thus, improving query times over the raster data.
-
-Let M be a raster matrix of size n×n, being n a power of k, containing values v ≥ 0 for each cell M<sub>i</sub><sub>j</sub>. 
-The k<sup>2</sup>-raster recursively partitions the matrix M into k<sup>2</sup> submatrices, analogous to the original k<sup>2</sup>-tree, 
-and builds a tree representing this recursive subdivision. 
-In addition, the representation is coupled with an efficient representation of the maximum and minimum values of each submatrix, 
-which are needed for the representation of the raster data, but also provide the indexing functionality.
-
-## Table of Contents
-
-[[_TOC_]]
-
-## 1. Compilation
-
-### 1.1. Dependencies
-It is necessary **cmake** (minimum version 2.8.7), a c++ compiler (**g++**), and **git**.
-
-* cmake (minimum version 2.8.7)
-* A c++ compiler (g++)
-* git
-
-
- ```bash
-sudo apt install cmake g++ git
- ```
-
-### 1.2. Compilation
-
-1. Download the project from the repository.
-    ```bash
-    git clone https://gitlab.lbd.org.es/fsilva/k2-raster
-    ```
-2. Enter the project folder.
-    ```bash
-    cd k2-lidar
-    ```
-3. Run *compile.sh* script:
-    ```bash
-    sh compile.sh
-    ```
-3. (alternative) Or the following lines:
-    ```bash
-    sh ./clean.sh
-    git submodule init
-    git submodule update --init --recursive
-    mkdir -p build
-    cd build
-    cmake ..
-    make
-    ```
-
-These files can be easily removed with:
- ```bash
- sh clean.sh
- ```
-
-### 1.3. Files
-
-Executables files are stored in
-* ./build/bin/
-
-Library files are stored in
-* ./build/lib/
-
-
-# Usage
-## 2.1 Raster data
-
-The input is a raster file represented as a file of integers of 32-bits in row-major order. 
-
-### 2.1. Encode
- 
- The next command compress a raster file:
-
-Usage:
- ```bash
-./encode_k2r <input_data> <rows> <cols> <output_data> [-c] [-t <type>] [-k <k1>] [-q <k2> -l <level_k1> [-p <plain_levels>]] 
- ```
-
-Where:
-
-* **\<input_data>**: [string] - path to the input file (list of binary values).
-* **\<rows>**: [number] - number of rows.
-* **\<cols>** [number] - number of columns.
-* **\<output>**: [string] - path to the output file where store the raster result.
-* **-k \<k1>**: [number] - *k* value for the first levels (def. 2).
-* **-q \<k2>**: [number] - *k* value for the last levels (def. 0, same value as k1).
-* **-l \<level_k1>**: [number] - Number of level for k1. (def. 0).
-* **-p \<plain_levels>**: [number] - Number of levels encoded with heuristic (11) or as plain (10) type.
-* **-c**: [boolean] - Enable checking process. (def. false).
-* **-t \<type>**: [number] - raster type (def. 10):\n"
-    * 1 ->  hybrid k2-raster.
-    * 10 ->  plain k2-raster.
-    * 11 ->  heuristic k2-raster.
-    
- More info: [k2_raster_encode](src/k2_raster_encode.cpp).
+# Visualización de Datos Ráster con Estructuras Compactas ($k^2$-ráster)
 
-#### Example
-We have a raster file of size 5x5 called "input_data.bin". Each cell is represented with an integer values of 32 bits, and they are stored following the row-major order.  For example, [4 5 2 6 8 ... 33 45 23 25 ], a total of 25 values, where the first five numbers correspond to the first row, the next five numbers correspond to the second row and so on.
+Prototipo de visualización interactiva multiescala sobre mapas ráster masivos utilizando la estructura de datos compacta **$k^2$-ráster**, sin necesidad de descomprimir la matriz completa ni almacenar pirámides de imágenes adicionales.
 
-We want to encode the raster using the standard **k<sup>2</sup>-raster** *(Type code 1)* with *k<sub>1</sub>*=4 for the 4 first levels and *k<sub>2</sub>*=2 for the rest of the levels. The result will be stored in a file called "output_file.k2r". Testing is enabled.
+El proyecto extiende la biblioteca base en C++ de $k^2$-ráster con algoritmos de consulta multiescala con freno de profundidad (`get_cell_promedio`) y muestreo adaptativo de ventana (`get_values_sampled`), expuestos a Python mediante `pybind11` (`k2raster_engine`) e integrados en un visor web interactivo (`visor_web.py`).
 
-The corresponding command is:
- ```bash
-  ./encode_k2r ./input_data.bin 5 5 output_file.k2r -c  -t 1 -k 4 -q 2 -l 4
- ```
+- **Autores:** José Hormazábal y Matías Vilches
+- **Profesora Guía:** Mónica Caniupán | **Profesor Co-Guía:** Rodrigo Torres
+- **Institución:** Ingeniería Civil en Informática, Universidad del Bío-Bío
 
- ### 2.2. k<sup>2</sup>-raster types
- * [**k<sup>2</sup>-raster**](include/k2_raster.hpp): (Type code 1). Standard k2-raster. Version used on [__*SSDBM16*__](http://doi.org/10.1145/2949689.2949710)
- * [**k<sup>2</sup>-raster_plain**](include/k2_raster_plain.hpp): (Type code 10). Stored the lasts level as plain values.
- * [**k<sup>2</sup><sub>H</sub>-raster (*heuristic k<sup>2</sup>-raster*)**](include/k2_raster_heuristic.hpp): (Type code 11). It uses a heuristic function to decide if a submatrix is stored in the vocabulary or in plain. The heuristic function determines which of the two options uses less space. Version used on [__*Information System (2017)*__](http://doi.org/10.1016/j.is.2017.10.007)
 
+Los mapas nombrados en este README son de ejemplo, no estan en el repositorio, deben descargar y mover a la carpeta del proyecto sus mapas 
+---
 
+## Tabla de Contenidos
 
-### 2.3. Queries
- 
-  We have implemented 4 useful queries to retrieve information using indexing techniques to improve the time consumption:
-  
-#### 2.3.1. Obtaining a cell value ([get_cell](src/k2_raster_get_cell.cpp)) ####
+1. [Requisitos Previos](#1-requisitos-previos)
+2. [Compilación del Proyecto](#2-compilación-del-proyecto)
+3. [Paso Previo: Convertir un Mapa Ráster (GeoTIFF) a $k^2$-ráster (`.k2r`)](#3-paso-previo-convertir-un-mapa-ráster-geotiff-a-k2-ráster-k2r)
+4. [Uso del Visor Web y Apertura de Mapas](#4-uso-del-visor-web-y-apertura-de-mapas)
+5. [Estructura Principal del Proyecto](#5-estructura-principal-del-proyecto)
+6. [Créditos y Licencia](#6-créditos-y-licencia)
 
- Given a position in the raster matrix, this query obtains its cell value.
- 
- ```bash
- ./get_cell_k2r <k2_raster_file> <queries_file> [-n <n_reps>]
- ```
- Where:
- 
- * **\<k2_raster_file>**: [string] -  Path of the file where the k<sup>2</sup>-raster is stored. 
- * **\<queries_file>**: [string] -   File with a set of queries. Each line is a query with format *"posX posY"* (without ").
- * **-n \<n_reps>**: [number] -  Number of repetitions of the set of queries (def. 1).
+---
 
-#### 2.3.2. Obtaining all the values of a region ([get_values_window](src/k2_raster_get_values_window.cpp)) ####
+## 1. Requisitos Previos
 
-Given a window range,. This query retrieves all values whose value lies within that window.
+El proyecto está diseñado para ejecutarse en entornos **GNU/Linux** (probado en Ubuntu 22.04 LTS). Requiere herramientas de compilación C++11/14 y Python 3 con `numpy`, `pybind11` y `GDAL` (este último para convertir mapas GeoTIFF).
 
- ```bash
- ./get_values_window_k2r <k2_raster_file> <queries_file> [-c] [-n <n_reps>]>
- ```
- Where:
- 
- * **\<k2_raster_file>** Path of the file where the k<sup>2</sup>-raster is stored 
- * **\<queries_file>**  File with a set of queries. Each line is a query with format:
-   * *"pos_x_ini pos_x_end pos_y_ini pos_y_end "* (without ").  For a region [pos_x_ini, pos_y_ini] X [pos_x_end, pos_y_end]
- * **-c**: [boolean] - Enable checking process. (def. false).
- * **-n \<n_reps>**: [number] -  Number of repetitions of the set of queries (def. 1).
+Para instalar todas las dependencias en Ubuntu/Debian:
 
-#### 2.3.3. Retrieving cells with a given value or range of values ([get_cells_by_value](src/k2_raster_get_cells_by_value.cpp)) ####
+```bash
+sudo apt update
+sudo apt install -y build-essential cmake git python3 python3-dev python3-numpy python3-gdal pybind11-dev
+```
 
-Given a range of values, this query retrieves all raster positions whose value lies within that range.
+---
 
- ```bash
- ./get_cells_by_value <k2_raster_file> <queries_file> [-c] [-n <n_reps>]>
- ```
- Where:
- 
- * **\<k2_raster_file>** Path of the file where the k<sup>2</sup>-raster is stored 
- * **\<queries_file>**  File with a set of queries. Each line is a query with format:
-   * *"pos_x_ini pos_x_end pos_y_ini pos_y_end val_ini val_end"* (without ").  For a region [pos_x_ini, pos_y_ini] X [pos_x_end, pos_y_end] and range value [val_ini-val_end]
- * **-c**: [boolean] - Enable checking process. (def. false).
- * **-n \<n_reps>**: [number] -  Number of repetitions of the set of queries (def. 1).
+## 2. Compilación del Proyecto
 
+Si clonas el repositorio desde cero o modificas el código C++ (`include/`, `src/` o `wrapper.cpp`), compila tanto las herramientas de codificación como el motor para Python ejecutando:
 
-#### 2.3.4. Checking the existence of a given value or range of values ([check_values_window](src/k2_raster_check_values_window.cpp)) ####
+```bash
+# 1. Inicializar submódulos externos (sdsl-lite, malloc_count)
+git submodule update --init --recursive
 
-Given a region and a range, this query checks if all cell values of the region are within the range of values or if there exists at least one cell value in the region whose value lies within the range of values.
+# 2. Compilar en modo Release (optimización -O3)
+mkdir -p build && cd build
+cmake -DCMAKE_BUILD_TYPE=Release ..
+make -j$(nproc) encode_k2r k2raster_engine
+cd ..
 
- ```bash
- ./CheckValuesk2Raster <k2_raster_file> <queries_file> [-c] [-w] [-n <n_reps>]>
- ```
- Where:
- 
- * **\<k2_raster_file>** Path of the file where the k<sup>2</sup>-raster is stored 
- * **\<queries_file>**  File with a set of queries. Each line is a query with format:
-     * *"pos_x_ini pos_x_end pos_y_ini pos_y_end val_ini val_end"* (without ").  For a region [pos_x_ini, pos_y_ini] X [pos_x_end, pos_y_end] and range value [val_ini-val_end]
- * **-c**: [boolean] - Enable checking process. (def. false).
- * **-w**: [boolean] -  (weak) Sets whether least one must meet query conditions (def. (strong) All cells e must meet query conditions).
- * **-n \<n_reps>**: [number] -  Number of repetitions of the set of queries (def. 1).
+# 3. Copiar el módulo compilado de Python a la raíz del proyecto
+cp build/lib/k2raster_engine*.so .
+```
 
+Al finalizar, tendrás disponibles:
+- `./build/bin/encode_k2r`: ejecutable en C++ que construye archivos compactos `.k2r`.
+- `./k2raster_engine.cpython-*.so`: módulo nativo importado por `visor_web.py`.
 
+---
 
-## 3 Temporal raster data
+## 3. Paso Previo: Convertir un Mapa Ráster (GeoTIFF) a $k^2$-ráster (`.k2r`)
 
-Soon
- 
-### 3.1 Encode
+El codificador `encode_k2r` recibe como entrada una matriz binaria secuencial de enteros de 32 bits (`int32`, orden por filas) junto con su cantidad exacta de filas y columnas. Para transformar cualquier mapa ráster estándar en formato **GeoTIFF (`.tif`)** a **`.k2r`**, sigue estos dos pasos:
 
+### Paso 3.1: Extraer el binario `int32` y obtener dimensiones con `preparar_tiff.py`
 
-#### 3.1.2 Example
+El script `preparar_tiff.py` lee el archivo `.tif` por bloques mediante GDAL (evitando saturar la memoria RAM en mapas de varios gigabytes), convierte las celdas a enteros de 32 bits y muestra en pantalla las dimensiones exactas del mapa:
 
-### 3.2 T-k<sup>2</sup>-raster types
+```bash
+python3 preparar_tiff.py ruta/al/mapa.tif mapa_temporal.bin
+```
 
-### 3.2 Queries
+Al terminar, la consola mostrará las filas, columnas y el comando listo para el paso siguiente, por ejemplo:
 
-### 3.2.1 Obtaining a cell value ([get_cell](src/temporal/k2_raster_temporal_get_cell.cpp))
+```text
+--- ¡Metadatos detectados en ruta/al/mapa.tif! ---
+Filas: 21,600
+Columnas: 43,200
+Total de celdas: 933,120,000
+...
+Datos crudos int32 guardados en: mapa_temporal.bin
+--- PASO FINAL ---
+Comando de compresión K2-Raster:
+./build/bin/encode_k2r mapa_temporal.bin 21600 43200 <nombre_salida.k2r>
+```
 
+> **Nota para mapas con decimales:** Si el GeoTIFF original contiene valores en punto flotante (`Float32`/`Float64`), `preparar_tiff.py` reemplaza valores nulos (`NaN`) por `0` y redondea al entero más cercano.
 
+### Paso 3.2: Construir el archivo compacto `.k2r` con `encode_k2r`
 
-## 4. Map algebra
+Ejecuta `encode_k2r` indicando el archivo `.bin` generado, el número de **filas**, el número de **columnas** (sin puntos ni comas) y el nombre de salida `.k2r`:
 
-### 4.1. Point Wise operation
+```bash
+./build/bin/encode_k2r mapa_temporal.bin 21600 43200 mi_mapa.k2r
+```
 
-Run a point wise operation (sum, subtraction or multiplication) between two k<sup>2</sup>-raster. 
+**Opciones adicionales de `encode_k2r`:**
+- `-c`: verifica automáticamente al terminar que todas las celdas del `.k2r` coincidan con la matriz original.
+- `-k <valor>`: factor de subdivisión $k$ del árbol (por defecto `2`, dividiendo en cuadrantes de $2 \times 2$).
 
-Usage:
- ```bash
- ./algebra_k2r <raster1> <raster2> [-o <operation>] [-s <output>] [-c] [-m] [-t <type>]
- ```
+Una vez creado `mi_mapa.k2r`, puedes borrar el archivo binario intermedio para liberar espacio en disco:
 
-Where:
+```bash
+rm mapa_temporal.bin
+```
 
-* **\<raster1>**: [string] - path to the first k2-raster file.
-* **\<scalar_value>**: [number] - Number to operate with each cell.
-* **-o \<operation>**: [number] - map algebra operation (def. 0). Possible operations are:
-  * 0 ->  Sum.
-  * 1 ->  Subtraction.
-  * 3 ->  Multiplication.
-* **-s \<output>**: [string] - path to the output file where store the raster result.
-* **-c**: [boolean] - Enable checking process. (def. false)\.
-* **-m**: [boolean] - Enable the reduction of consumed memory. (def. false)\.
-* **-t \<type>**: [number] - raster type (def. 10):\n"
-  * 10 ->  hybrid k2-raster.
-  
-### 4.2. Scalar operation
+---
 
-Runa a scalar operation (sum, subtraction or multiplication) to one k<sup>2</sup>-raster.
+## 4. Uso del Visor Web y Apertura de Mapas
 
-Usage:
- ```bash
- ./algebra_sc_k2r <raster1> <scalar_value>[-o <operation>] [-s <output>] [-c] [-m] [-t <type>] [-r nreps]
- ```
+### 4.1. Iniciar el servidor con un mapa `.k2r`
 
-Where:
+Desde la carpeta raíz del proyecto, ejecuta `visor_web.py` pasándole como argumento la ruta del archivo `.k2r` que deseas abrir:
 
-* **\<raster1>**: [string] - path to the first k2-raster file.
-* **\<raster2>**: [string] - path to the second k2-raster file.
-* **-o \<operation>**: [number] - map algebra operation (def. 0). Possible operations are:
-    * 0 ->  Sum.
-    * 1 ->  Subtraction.
-    * 3 ->  Multiplication.
-* **-s \<output>**: [string] - path to the output file where store the raster result.
-* **-c**: [boolean] - Enable checking process. (def. false)\.
-* **-m**: [boolean] - Enable the reduction of consumed memory. (def. false)\.
-* **-t \<type>**: [number] - raster type (def. 10):
-    * 10 ->  hybrid k2-raster.
-* **-r**: [number] - number of executions. (def. 1)\.
+```bash
+python3 visor_web.py etopo2022.k2r
+```
 
+También puedes abrir cualquier otro mapa convertido (por ejemplo, `gebco2023_nw.k2r`, `gaussian_etopo2022.k2r` o un mapa propio):
 
-### 4.3. Thresholding operation
+```bash
+python3 visor_web.py gebco2023_nw.k2r
+python3 visor_web.py gaussian_etopo2022.k2r
+python3 visor_web.py mi_mapa.k2r
+```
 
-Run a thresholding operation to one k<sup>2</sup>-raster.
+*(Si ejecutas `python3 visor_web.py` sin argumentos, cargará por defecto `etopo2022.k2r` o el primer archivo `.k2r` presente en el directorio).*
 
-Usage:
- ```bash
- ./algebra_th_k2r <raster1> <thr_value>[-o <operation>] [-s <output>] [-c] [-m] [-t <type>] [-r nreps]
- ```
+Cuando el archivo termine de cargarse en memoria RAM, verás en la terminal:
 
-Where:
+```text
+Cargando dataset K2-Raster: etopo2022.k2r...
+ Mapa cargado en 381.45 ms: 21600x43200 (933,120,000 celdas) [Árbol K2-Raster: 16 niveles]
+================================================================
+ Funcionando correctamente
+   http://localhost:8081
+================================================================
+```
 
-* **\<raster1>**: [string] - path to the first k2-raster file.
-* **\<thr_value>**: [number] - Number to apply the thresholding.
-* **-s \<output>**: [string] - path to the output file where store the raster result.
-* **-c**: [boolean] - Enable checking process. (def. false)\.
-* **-m**: [boolean] - Enable the reduction of consumed memory. (def. false)\.
-* **-t \<type>**: [number] - raster type (def. 10):
-    * 10 ->  hybrid k2-raster.
-* **-r**: [number] - number of executions. (def. 1)\.
+### 4.2. Abrir y navegar en el navegador
 
-### 4.4. Zonal operation
+1. Abre tu navegador web e ingresa a: **`http://localhost:8081`**
+2. Interactúa con el mapa mediante los siguientes controles:
+   - **Acercar / Alejar (Zoom):** gira la **rueda del ratón** sobre la zona de interés o usa los botones **`+`** y **`−`** en la esquina inferior derecha.
+   - **Desplazamiento lateral (Paneo):** mantén presionado el **clic izquierdo** y arrastra el mapa.
+   - **Restablecer vista global (`1x`):** haz clic en el botón **`⟲`** (esquina inferior derecha) o haz **doble clic** sobre el lienzo.
+   - **Inspección puntual y métricas (HUD superior izquierdo):** al mover el cursor verás en tiempo real:
+     - **Tiempo de respuesta (`ms`):** latencia pura de extracción en C++ para la vista actual.
+     - **Celda `[fila, columna]` y Valor (`m`):** coordenada matricial exacta bajo el puntero y su valor recuperado directamente desde el $k^2$-ráster.
+     - **Celdas de la ventana:** cantidad de celdas del mapa abarcadas en el nivel de acercamiento actual.
 
-Run zonal map algebra (sum, subtraction or multiplication) between two k<sup>2</sup>-raster.
+### 4.3. Cambiar de mapa o cerrar el visor
 
-Usage:
- ```bash
- ./algebra_k2r <raster1> <raster_zonal> [-o <operation>] [-s <output>] [-c] [-m] [-t <type>]
- ```
+Para cerrar el servidor o cargar un mapa distinto:
+1. En la terminal donde corre el visor, presiona **`Ctrl + C`**.
+2. Ejecuta nuevamente `python3 visor_web.py <nuevo_mapa.k2r>`.
+3. Recarga la pestaña del navegador (**`F5`**).
 
-Where:
+---
 
-* **\<raster1>**: [string] - path to the first k2-raster file.
-* **\<raster_zonal>**: [string] - path to the zonal k2-raster file.
-* **-o \<operation>**: [number] - map algebra operation (def. 0). Possible operations are:
-    * 0 ->  Sum.
-    * 1 ->  Subtraction.
-    * 3 ->  Multiplication.
-* **-s \<output>**: [string] - path to the output file where store the raster result.
-* **-c**: [boolean] - Enable checking process. (def. false)\.
-* **-m**: [boolean] - Enable the reduction of consumed memory. (def. false)\.
-* **-f**: [boolean] - Enable version 2. (def. false)\.
-* **-t \<type>**: [number] - raster type (def. 10):
-    * 10 ->  hybrid k2-raster.
+## 5. Estructura Principal del Proyecto
 
+| Archivo / Carpeta | Descripción |
+| :--- | :--- |
+| `include/k2_raster.hpp` | Implementación en C++ de la estructura $k^2$-ráster, incluyendo `get_cell_promedio` y utilidades de nivel/bloque. |
+| `wrapper.cpp` | Enlace `pybind11` que expone la clase `K2Raster` y el algoritmo `get_values_sampled` hacia Python (`k2raster_engine`). |
+| `visor_web.py` | Servidor HTTP multihilo y cliente web HTML5 Canvas para navegación interactiva sobre archivos `.k2r`. |
+| `preparar_tiff.py` | Script GDAL para convertir mapas GeoTIFF (`.tif`) por franjas a binario crudo `int32` antes de codificarlos. |
+| `src/k2_raster_encode.cpp` | Código fuente del ejecutable `encode_k2r` para construir archivos `.k2r` optimizando el uso de memoria. |
+| `generar_mapa_gaussiano.py` | Generador automatizado del conjunto de datos sintético de control Gaussiano (`.tif` y `.k2r`). |
+| `run_unified_benchmark_standard_suite.py` | Suite de evaluación experimental comparativa (20 repeticiones por consulta). |
 
-# Publications ##
+---
 
-Ladra, S., Paramá, J. R., & Silva-Coira, F. (2016). Compact and queryable representation of raster datasets. In Proceedings of the 28th International Conference on Scientific and Statistical Database Management - SSDBM ’16 (pp. 1–12). New York, New York, USA: ACM Press. [doi:10.1145/2949689.2949710](http://doi.org/10.1145/2949689.2949710)
+## 6. Créditos y Licencia
 
-Ladra, S., Paramá, J. R., & Silva-Coira, F. (2017). Scalable and queryable compressed storage structure for raster data, Information System, 72. [doi:10.1016/j.is.2017.10.007](http://doi.org/10.1016/j.is.2017.10.007).
-
-Cerdeira-Pena, A., de Bernardo, G., Fariña, A., Paramá, J. R., & Silva-Coira, F. (2018). Towards a compact representation of temporal rasters. In Proceedings of the 25th String Processing and Information Retrieval. SPIRE 2018 (Vol. 11147 LNCS, pp. 117–130). Springer Verlag. [doi:978-3-030-00479-8_10](https://doi.org/10.1007/978-3-030-00479-8_10)
-
-Silva-Coira F., Paramá J. R., Ladra S., López J. R., Gutiérrez G. (2020). Efficient processing of raster and vector data. PLOS ONE 15(1): e0226943. [doi:10.1371/journal.pone.0226943](https://doi.org/10.1371/journal.pone.0226943)
-
-Silva-Coira, F., Paramá, J. R., de Bernardo, G., & Seco, D. (2021). Space-efficient representations of raster time series. Information Sciences, 566, 300–325. [doi:10.1016/j.ins.2021.03.035](https://doi.org/10.1016/j.ins.2021.03.035)
-
-# Web Sites ##
-
-* [Official Web Site](https://lbd.udc.es/research/k2-raster/)
-* [Code](https://gitlab.lbd.org.es/fsilva/k2-raster)
-
-
-# Authors ##
-* Susana Ladra - <susana.ladra@udc.es>     
-* José R. Paramá - <jose.parama@udc.es>    
-* Fernando Silva-Coira - <fernando.silva@udc.es>
-* Guillermo de Bernardo - <guillermo.debernardo@udc.es> (T-k<sup>2</sup>-raster)
-
-### Implemented By ###
-* Fernando Silva-Coira - <fernando.silva@udc.es> (k<sup>2</sup>-raster and T-k<sup>2</sup>-raster)
-* Guillermo de Bernardo - <guillermo.debernardo@udc.es> (T-k<sup>2</sup>-raster)
-
-## License
-This project is licensed under the GNU License - see the [LICENSE.md](LICENSE.md) file for details.
-
-## Acknowledgements ##
-This work was supported by European Union's Horizon 2020 research and innovation programme under the Marie Sk\l odowska-Curie [grant number 690941], Ministerio de Economía y Competitividad (PGE and FEDER) [grant numbers TIN2016-78011-C4-1-R ; TIN2016-77158-C4-3-R ; TIN2013-46238-C4-3-R ; TIN2013-46801-C4-3-R ], Centro para el desarrollo Tecnológico e Industrial [grant numbers IDI-20141259; ITC-20151247, ITC-20161074]; Xunta de Galicia (co-founded with FEDER) [grant numbers ED431C 2017/58; ED431G/01].
+Este proyecto se construye sobre la biblioteca libre **`k2-raster`** desarrollada originalmente por **Fernando Silva-Coira** (*Laboratorio de Bases de Datos, Universidade da Coruña*) junto con **`sdsl-lite`** (*Succinct Data Structure Library*), distribuida bajo licencia **GNU LGPL v2.1** (ver archivo `LICENSE`).
