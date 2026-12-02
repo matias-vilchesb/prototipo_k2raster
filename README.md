@@ -9,7 +9,22 @@ El proyecto extiende la biblioteca base en C++ de $k^2$-ráster con algoritmos d
 - **Institución:** Ingeniería Civil en Informática, Universidad del Bío-Bío
 
 
-Los mapas nombrados en este README son de ejemplo, no estan en el repositorio, deben descargar y mover a la carpeta del proyecto sus mapas 
+Los mapas nombrados en este README son de ejemplo, no estan en el repositorio, deben descargar y mover a la carpeta del proyecto sus mapas.
+De todos modos estos son los sitios en donde se consiguieron conjuntos de datos que se utilizaron.
+
+Mapa ETOPO 2022: https://www.ncei.noaa.gov/products/etopo-global-relief-model (La opción de ice surface elevation geotiff 30 Arc-second)
+
+Mapa GEBCO 2023: https://data-ceda-ac-uk.translate.goog/bodc/gebco/global/gebco_2023/ice_surface_elevation/geotiff?_x_tr_sl=en&_x_tr_tl=es&_x_tr_hl=es&_x_tr_pto=tc (La opción gebco_2023_n90.0_s0.0_w-180.0_e-90.0.tif)
+
+En caso de tener problemas con la descarga asegurarse de tener el traductor automatico desactivado en el sitio web.
+
+Mapa Sintético Gaussiano: A diferencia de los dos anteriores, este conjunto de control no se descarga, sino que se genera localmente mediante el script `generar_mapa_gaussiano.py`. Se construye replicando las mismas dimensiones y parámetros estadísticos de ETOPO 2022, generando por bloques una superficie aleatoria con distribución normal (gaussiana) y continuidad espacial suave. No requiere tener el archivo de ETOPO descargado previamente, pero sí haber compilado antes el proyecto. Para crearlo, ejecuta desde la raíz del repositorio:
+
+```bash
+python3 generar_mapa_gaussiano.py
+```
+
+
 ---
 
 ## Tabla de Contenidos

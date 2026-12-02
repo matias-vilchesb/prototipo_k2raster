@@ -51,7 +51,6 @@ test_*.md
 benchmark_*.py
 run_benchmark_*.py
 generar_graficos.py
-generar_mapa_gaussiano.py
 generate_reports.py
 pipeline_*.py
 descarga_*.py
